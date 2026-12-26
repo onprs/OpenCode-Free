@@ -1,0 +1,26 @@
+services:
+  opencode-free:
+    build:
+      context: .
+      dockerfile: Dockerfile
+      target: warp
+    container_name: opencode_free
+    ports:
+      - "127.0.0.1:8000:8000"
+    cap_add:
+      - NET_ADMIN
+    devices:
+      - /dev/net/tun:/dev/net/tun
+    volumes:
+      - ./data:/app/data
+    environment:
+      - LISTEN_ADDR=0.0.0.0:8000
+      - DATA_DIR=/app/data
+      - WARP_PROXY_ADDR=127.0.0.1:40000
+      - ROTATE_ON_429=1
+      - ROTATE_ON_429_COOLDOWN=30
+      - PROXY_LIST=${PROXY_LIST:-}
+      - API_AUTH_KEY=${API_AUTH_KEY:-}
+      - ROTATOR_TOKEN=${ROTATOR_TOKEN:-}
+      - LOG_LEVEL=INFO
+    restart: unless-stopped

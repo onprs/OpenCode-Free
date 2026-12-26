@@ -1,0 +1,441 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <meta name="theme-color" content="#f4f6f4">
+    <title>OpenCode-Free 控制台</title>
+    <style>
+        :root {
+            color-scheme: light;
+            font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", "PingFang SC", "Hiragino Sans GB", "Microsoft YaHei", "Noto Sans CJK SC", sans-serif;
+            color: #1c2420;
+            background: #f4f6f4;
+            --muted: #5f6c66;
+            --line: #dbe1dd;
+            --surface: #ffffff;
+            --accent: #1d6b52;
+            --accent-hover: #15533f;
+            --warning: #a85a14;
+            --danger: #a13525;
+            --badge-bg: #eef3f0;
+        }
+
+        * { box-sizing: border-box; }
+        body { min-width: 320px; min-height: 100vh; margin: 0; }
+        button, table { font: inherit; }
+
+        .shell { width: min(100% - 40px, 1040px); margin-inline: auto; }
+        header { border-bottom: 1px solid var(--line); background: var(--surface); }
+        .topbar { min-height: 64px; display: flex; align-items: center; justify-content: space-between; gap: 16px; flex-wrap: wrap; padding-block: 10px; }
+        .brand-wrap { display: flex; align-items: center; gap: 10px; }
+        .brand { margin: 0; font-size: 17px; font-weight: 650; letter-spacing: -0.02em; }
+        .status-pill { display: inline-flex; align-items: center; gap: 6px; padding: 3px 10px; border-radius: 999px; background: var(--badge-bg); font-size: 12px; color: var(--muted); }
+        .dot { width: 7px; height: 7px; border-radius: 50%; background: #268a64; }
+        .dot.offline { background: #9aa5a0; }
+
+        .actions { display: flex; align-items: center; gap: 8px; }
+        .btn { padding: 7px 13px; border-radius: 8px; border: 1px solid var(--line); background: var(--surface); color: #1c2420; font-size: 13px; font-weight: 500; cursor: pointer; transition: background 0.15s, border-color 0.15s; }
+        .btn:hover:not(:disabled) { background: #eef2ef; }
+        .btn.primary { border-color: var(--accent); background: var(--accent); color: #fff; }
+        .btn.primary:hover:not(:disabled) { background: var(--accent-hover); }
+        .btn:disabled { opacity: 0.55; cursor: not-allowed; }
+
+        main { padding-block: 34px 56px; }
+        .intro { margin-bottom: 22px; display: flex; align-items: baseline; justify-content: space-between; gap: 12px; flex-wrap: wrap; }
+        h1 { margin: 0; font-size: clamp(22px, 3.6vw, 28px); line-height: 1.25; letter-spacing: -0.03em; }
+        .uptime { margin: 0; color: var(--muted); font-size: 13px; font-variant-numeric: tabular-nums; }
+
+        .overview { display: grid; grid-template-columns: minmax(0, 1.45fr) repeat(3, minmax(120px, 1fr)); overflow: hidden; border: 1px solid var(--line); border-radius: 12px; background: var(--surface); }
+        .overview-item { min-width: 0; padding: 18px 20px; }
+        .overview-item + .overview-item { border-left: 1px solid var(--line); }
+        .label { margin: 0 0 8px; color: var(--muted); font-size: 12px; font-weight: 550; }
+        .value { margin: 0; font-size: 24px; line-height: 1.25; font-weight: 650; font-variant-numeric: tabular-nums; letter-spacing: -0.02em; }
+        .value.mono { overflow-wrap: anywhere; font-family: "Cascadia Code", "JetBrains Mono", Consolas, monospace; font-size: 18px; letter-spacing: -0.03em; }
+        .detail { margin: 6px 0 0; color: var(--muted); font-size: 12px; line-height: 1.4; }
+        .warning { color: var(--warning); }
+
+        .sections { display: grid; grid-template-columns: minmax(0, 1.35fr) minmax(0, 0.9fr); gap: 18px; margin-top: 20px; }
+        .stack { display: flex; flex-direction: column; gap: 18px; min-width: 0; }
+        .panel { min-width: 0; border: 1px solid var(--line); border-radius: 12px; background: var(--surface); }
+        .panel-heading { display: flex; align-items: baseline; justify-content: space-between; gap: 12px; padding: 15px 18px 12px; }
+        h2 { margin: 0; font-size: 15px; font-weight: 650; }
+        .panel-note { color: var(--muted); font-size: 12px; }
+
+        .table-wrap { width: 100%; overflow-x: auto; }
+        table { width: 100%; border-collapse: collapse; text-align: left; font-size: 13px; }
+        th, td { padding: 10px 18px; border-top: 1px solid #edf1ee; }
+        th { color: var(--muted); font-size: 11px; font-weight: 550; }
+        td { font-variant-numeric: tabular-nums; }
+        th:not(:first-child), td:not(:first-child) { text-align: right; }
+        .model-name { overflow-wrap: anywhere; font-weight: 550; font-family: "Cascadia Code", Consolas, monospace; font-size: 12.5px; }
+
+        .tags { display: flex; flex-wrap: wrap; gap: 7px; padding: 12px 18px 16px; border-top: 1px solid #edf1ee; }
+        .tag { padding: 4px 9px; border-radius: 6px; background: var(--badge-bg); font-family: "Cascadia Code", Consolas, monospace; font-size: 12px; color: #24332c; }
+
+        .empty { margin: 0; padding: 18px; border-top: 1px solid #edf1ee; color: var(--muted); font-size: 13px; }
+        .history { margin: 0; padding: 0 18px; list-style: none; }
+        .history-item { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: start; gap: 3px 12px; padding: 11px 0; border-top: 1px solid #edf1ee; }
+        .history-ip { min-width: 0; overflow-wrap: anywhere; font-family: "Cascadia Code", Consolas, monospace; font-size: 13px; }
+        .history-place, .history-time { color: var(--muted); font-size: 12px; }
+        .history-time { grid-column: 1 / -1; font-variant-numeric: tabular-nums; }
+
+        .message { min-height: 20px; margin: 16px 0 0; color: var(--muted); font-size: 12px; }
+        .message[data-state="error"] { color: var(--danger); }
+
+        @media (max-width: 760px) {
+            .overview { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+            .overview-item + .overview-item { border-left: 0; }
+            .overview-item:nth-child(even) { border-left: 1px solid var(--line); }
+            .overview-item:nth-child(n + 3) { border-top: 1px solid var(--line); }
+            .sections { grid-template-columns: 1fr; }
+        }
+    </style>
+</head>
+<body>
+    <header>
+        <div class="shell topbar">
+            <div class="brand-wrap">
+                <p class="brand">OpenCode-Free</p>
+                <span class="status-pill">
+                    <span id="status-dot" class="dot"></span>
+                    <span id="status-text">运行中</span>
+                </span>
+            </div>
+            <div class="actions">
+                <button id="rotate-btn" type="button" class="btn primary">切换出口 IP</button>
+                <button id="lang-btn" type="button" class="btn">EN</button>
+            </div>
+        </div>
+    </header>
+
+    <main class="shell">
+        <div class="intro">
+            <h1 id="page-title">服务概览</h1>
+            <p id="uptime" class="uptime"></p>
+        </div>
+
+        <section class="overview">
+            <div class="overview-item">
+                <p id="lbl-ip" class="label">当前出口 IP</p>
+                <p id="ip" class="value mono">—</p>
+                <p id="location" class="detail">—</p>
+            </div>
+            <div class="overview-item">
+                <p id="lbl-requests" class="label">累计请求</p>
+                <p id="requests" class="value">—</p>
+                <p id="requests-detail" class="detail">—</p>
+            </div>
+            <div class="overview-item">
+                <p id="lbl-rotations" class="label">IP 切换次数</p>
+                <p id="rotations" class="value">—</p>
+                <p id="proxy-detail" class="detail">—</p>
+            </div>
+            <div class="overview-item">
+                <p id="lbl-ratelimits" class="label">429 限流次数</p>
+                <p id="ratelimits" class="value warning">—</p>
+                <p id="active-flows" class="detail">—</p>
+            </div>
+        </section>
+
+        <div class="sections">
+            <div class="stack">
+                <section class="panel">
+                    <div class="panel-heading">
+                        <h2 id="usage-heading">模型用量统计</h2>
+                        <span id="usage-count" class="panel-note">—</span>
+                    </div>
+                    <div class="table-wrap">
+                        <table>
+                            <thead>
+                                <tr>
+                                    <th id="th-model" scope="col">模型</th>
+                                    <th id="th-reqs" scope="col">请求数</th>
+                                    <th id="th-tokens" scope="col">总 Token</th>
+                                </tr>
+                            </thead>
+                            <tbody id="usage-table-body"></tbody>
+                        </table>
+                    </div>
+                    <p id="usage-empty" class="empty">暂无调用记录</p>
+                </section>
+
+                <section class="panel">
+                    <div class="panel-heading">
+                        <h2 id="models-heading">当前可用免费模型</h2>
+                        <span id="active-models-count" class="panel-note">—</span>
+                    </div>
+                    <div id="models-tags" class="tags" hidden></div>
+                    <p id="models-empty" class="empty">正在获取免费模型列表</p>
+                </section>
+            </div>
+
+            <div class="stack">
+                <section class="panel">
+                    <div class="panel-heading">
+                        <h2 id="history-heading">最近 IP 变更记录</h2>
+                        <span id="history-note" class="panel-note">最近 10 条</span>
+                    </div>
+                    <ul id="ip-history" class="history"></ul>
+                    <p id="history-empty" class="empty">暂无 IP 变更记录</p>
+                </section>
+            </div>
+        </div>
+
+        <p id="dashboard-message" class="message" role="status" aria-live="polite"></p>
+    </main>
+
+    <script>
+        const I18N = {
+            zh: {
+                langBtn: "EN",
+                title: "服务概览",
+                online: "运行中",
+                offline: "连接中断",
+                rotate: "切换出口 IP",
+                rotating: "切换中...",
+                lblIp: "当前出口 IP",
+                lblRequests: "累计请求",
+                lblRotations: "IP 切换次数",
+                lblRatelimits: "429 限流次数",
+                usageHeading: "模型用量统计",
+                thModel: "模型",
+                thReqs: "请求数",
+                thTokens: "总 Token",
+                usageEmpty: "暂无调用记录",
+                modelsHeading: "当前可用免费模型",
+                modelsEmpty: "正在获取免费模型列表",
+                historyHeading: "最近 IP 变更记录",
+                historyNote: "最近 10 条",
+                historyEmpty: "暂无 IP 变更记录",
+                unavailable: "不可用",
+                locUnavailable: "未知位置",
+                uptimePrefix: "已运行 ",
+                successPrefix: "成功 ",
+                proxyCount: (n) => n > 0 ? `代理池 ${n} 个节点` : "直连 / WARP 出口",
+                activeFlows: (n) => `活跃流 ${n}`,
+                modelsCount: (n) => `${n} 个模型`,
+                rotateOk: (ip) => `出口 IP 已切换为 ${ip}`,
+                rotateFail: "出口 IP 切换未完成，请确认已启用 WARP 或代理池",
+                loadErr: "数据加载失败，稍后自动重试"
+            },
+            en: {
+                langBtn: "中文",
+                title: "Service Overview",
+                online: "Running",
+                offline: "Disconnected",
+                rotate: "Rotate Egress IP",
+                rotating: "Rotating...",
+                lblIp: "Public IP",
+                lblRequests: "Total Requests",
+                lblRotations: "IP Rotations",
+                lblRatelimits: "429 Responses",
+                usageHeading: "Model Usage",
+                thModel: "Model",
+                thReqs: "Requests",
+                thTokens: "Total Tokens",
+                usageEmpty: "No usage recorded yet",
+                modelsHeading: "Available Free Models",
+                modelsEmpty: "Discovering free models",
+                historyHeading: "Recent IP Changes",
+                historyNote: "Latest 10",
+                historyEmpty: "No IP changes recorded yet",
+                unavailable: "Unavailable",
+                locUnavailable: "Location unavailable",
+                uptimePrefix: "Uptime ",
+                successPrefix: "Succeeded ",
+                proxyCount: (n) => n > 0 ? `${n} proxy nodes` : "Direct / WARP egress",
+                activeFlows: (n) => `Active streams ${n}`,
+                modelsCount: (n) => `${n} ${n === 1 ? "model" : "models"}`,
+                rotateOk: (ip) => `Egress IP rotated to ${ip}`,
+                rotateFail: "IP rotation unavailable; verify WARP or proxy pool settings",
+                loadErr: "Unable to load status; retrying shortly"
+            }
+        };
+
+        let lang = (localStorage.getItem("ocf_lang") === "en") ? "en" : "zh";
+        let lastStats = null;
+        const fmt = new Intl.NumberFormat();
+
+        function t() { return I18N[lang]; }
+        function setText(id, val) { document.getElementById(id).textContent = val; }
+        function formatNum(v) { return Number.isFinite(v) ? fmt.format(v) : "—"; }
+
+        function formatUptime(sec) {
+            if (!Number.isFinite(sec) || sec < 0) return "";
+            const d = Math.floor(sec / 86400);
+            const h = Math.floor((sec % 86400) / 3600);
+            const m = Math.floor((sec % 3600) / 60);
+            const s = Math.floor(sec % 60);
+            const parts = [];
+            if (d > 0) parts.push(`${d}d`);
+            if (h > 0 || d > 0) parts.push(`${h}h`);
+            if (m > 0 || h > 0 || d > 0) parts.push(`${m}m`);
+            parts.push(`${s}s`);
+            return t().uptimePrefix + parts.join(" ");
+        }
+
+        function applyStaticLabels() {
+            const d = t();
+            document.documentElement.lang = lang === "zh" ? "zh-CN" : "en";
+            setText("lang-btn", d.langBtn);
+            setText("page-title", d.title);
+            setText("rotate-btn", d.rotate);
+            setText("lbl-ip", d.lblIp);
+            setText("lbl-requests", d.lblRequests);
+            setText("lbl-rotations", d.lblRotations);
+            setText("lbl-ratelimits", d.lblRatelimits);
+            setText("usage-heading", d.usageHeading);
+            setText("th-model", d.thModel);
+            setText("th-reqs", d.thReqs);
+            setText("th-tokens", d.thTokens);
+            setText("usage-empty", d.usageEmpty);
+            setText("models-heading", d.modelsHeading);
+            setText("models-empty", d.modelsEmpty);
+            setText("history-heading", d.historyHeading);
+            setText("history-note", d.historyNote);
+            setText("history-empty", d.historyEmpty);
+        }
+
+        function renderStats(data) {
+            const d = t();
+            setText("status-text", d.online);
+            document.getElementById("status-dot").classList.remove("offline");
+            setText("uptime", formatUptime(data.uptime_seconds));
+
+            const ip = (typeof data.verified_ip === "string" && data.verified_ip && data.verified_ip !== "Unknown")
+                ? data.verified_ip : d.unavailable;
+            setText("ip", ip);
+
+            const loc = data.location || {};
+            const locParts = [loc.flag, loc.country !== "Unknown" ? loc.country : "", loc.city].filter(Boolean);
+            setText("location", locParts.join(" ") || d.locUnavailable);
+
+            setText("requests", formatNum(data.total_requests));
+            setText("requests-detail", d.successPrefix + formatNum(data.successful_requests));
+            setText("rotations", formatNum(data.rotation_count ?? 0));
+            setText("proxy-detail", d.proxyCount(data.outbound_proxy_count || 0));
+            setText("ratelimits", formatNum(data.rate_limited_requests));
+            setText("active-flows", d.activeFlows(data.active_flows || 0));
+
+            document.getElementById("rotate-btn").disabled = data.rotator_status !== "online";
+
+            // 模型用量表
+            const usageBody = document.getElementById("usage-table-body");
+            usageBody.replaceChildren();
+            const entries = Object.entries(data.model_usage || {})
+                .sort(([, a], [, b]) => (b.requests || 0) - (a.requests || 0));
+            setText("usage-count", d.modelsCount(entries.length));
+            document.getElementById("usage-empty").hidden = entries.length > 0;
+            for (const [name, u] of entries) {
+                const tr = document.createElement("tr");
+                const tdName = document.createElement("td");
+                tdName.className = "model-name";
+                tdName.textContent = name;
+                const tdReq = document.createElement("td");
+                tdReq.textContent = formatNum(u.requests || 0);
+                const tdTok = document.createElement("td");
+                tdTok.textContent = formatNum(u.total_tokens || 0);
+                tr.append(tdName, tdReq, tdTok);
+                usageBody.append(tr);
+            }
+
+            // 可用免费模型
+            const models = Array.isArray(data.models) ? data.models : [];
+            setText("active-models-count", d.modelsCount(models.length));
+            const tagsBox = document.getElementById("models-tags");
+            tagsBox.replaceChildren();
+            tagsBox.hidden = models.length === 0;
+            document.getElementById("models-empty").hidden = models.length > 0;
+            for (const m of models) {
+                const span = document.createElement("span");
+                span.className = "tag";
+                span.textContent = m.id || "";
+                tagsBox.append(span);
+            }
+
+            // IP 变更历史
+            const historyList = document.getElementById("ip-history");
+            historyList.replaceChildren();
+            const recent = Array.isArray(data.recent_ips) ? data.recent_ips : [];
+            document.getElementById("history-empty").hidden = recent.length > 0;
+            for (const item of recent) {
+                const li = document.createElement("li");
+                li.className = "history-item";
+                const ipEl = document.createElement("span");
+                ipEl.className = "history-ip";
+                ipEl.textContent = item.ip || d.unavailable;
+                const placeEl = document.createElement("span");
+                placeEl.className = "history-place";
+                placeEl.textContent = [item.flag, item.country !== "Unknown" ? item.country : "", item.city].filter(Boolean).join(" ");
+                const timeEl = document.createElement("time");
+                timeEl.className = "history-time";
+                timeEl.textContent = item.timestamp || "";
+                li.append(ipEl, placeEl, timeEl);
+                historyList.append(li);
+            }
+        }
+
+        async function refreshDashboard() {
+            const msg = document.getElementById("dashboard-message");
+            try {
+                const resp = await fetch("/dashboard/stats", { cache: "no-store" });
+                if (!resp.ok) throw new Error("status " + resp.status);
+                lastStats = await resp.json();
+                renderStats(lastStats);
+                if (msg.dataset.state === "error") {
+                    msg.dataset.state = "";
+                    msg.textContent = "";
+                }
+            } catch {
+                const d = t();
+                setText("status-text", d.offline);
+                document.getElementById("status-dot").classList.add("offline");
+                msg.dataset.state = "error";
+                msg.textContent = d.loadErr;
+            }
+        }
+
+        document.getElementById("lang-btn").addEventListener("click", () => {
+            lang = lang === "zh" ? "en" : "zh";
+            localStorage.setItem("ocf_lang", lang);
+            applyStaticLabels();
+            if (lastStats) renderStats(lastStats);
+        });
+
+        document.getElementById("rotate-btn").addEventListener("click", async () => {
+            const btn = document.getElementById("rotate-btn");
+            const msg = document.getElementById("dashboard-message");
+            const d = t();
+            btn.disabled = true;
+            btn.textContent = d.rotating;
+            msg.dataset.state = "";
+            msg.textContent = "";
+            try {
+                const resp = await fetch("/dashboard/rotate", {
+                    method: "POST",
+                    headers: { "X-Requested-With": "OpenCode-Free" }
+                });
+                const res = await resp.json().catch(() => ({}));
+                if (resp.ok && res.status === "success") {
+                    msg.textContent = d.rotateOk(res.verified_ip || "");
+                    await refreshDashboard();
+                } else {
+                    msg.dataset.state = "error";
+                    msg.textContent = d.rotateFail;
+                }
+            } catch {
+                msg.dataset.state = "error";
+                msg.textContent = d.rotateFail;
+            } finally {
+                btn.textContent = t().rotate;
+                btn.disabled = !(lastStats && lastStats.rotator_status === "online");
+            }
+        });
+
+        applyStaticLabels();
+        refreshDashboard();
+        window.setInterval(refreshDashboard, 8000);
+    </script>
+</body>
+</html>

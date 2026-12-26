@@ -1,0 +1,8 @@
+.env
+.env.local
+data/
+proxies.txt
+opencode-free
+opencode-free.exe
+*.test
+dist/

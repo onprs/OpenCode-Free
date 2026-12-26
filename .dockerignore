@@ -1,0 +1,9 @@
+.git
+.gitignore
+data/
+opencode-free
+opencode-free.exe
+*.test
+dist/
+.env
+.env.local
