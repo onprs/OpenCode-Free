@@ -12,7 +12,38 @@
 
 ## 安装与运行
 
-### 方式一：源码构建运行（Linux / Windows / macOS）
+### 方式一：单二进制运行（Linux / Windows / macOS）
+
+无需安装 Go 或克隆仓库，从 [v0.1.1 Release](https://github.com/onprs/OpenCode-Free/releases/tag/v0.1.1) 下载对应平台的文件。Web 控制台已内嵌，程序运行时会将状态与代理配置保存在当前目录的 `data/` 中。
+
+Linux x86-64：
+
+```bash
+curl -fL -o opencode-free https://github.com/onprs/OpenCode-Free/releases/download/v0.1.1/opencode-free-linux-amd64
+chmod +x opencode-free
+./opencode-free serve
+```
+
+Windows x86-64 PowerShell：
+
+```powershell
+Invoke-WebRequest -Uri https://github.com/onprs/OpenCode-Free/releases/download/v0.1.1/opencode-free-windows-amd64.exe -OutFile opencode-free.exe
+.\opencode-free.exe serve
+```
+
+macOS Apple Silicon：
+
+```bash
+curl -fL -o opencode-free https://github.com/onprs/OpenCode-Free/releases/download/v0.1.1/opencode-free-darwin-arm64
+chmod +x opencode-free
+./opencode-free serve
+```
+
+Release 同时提供 Linux ARM64 与 macOS Intel 可执行文件。服务启动后，打开 `http://127.0.0.1:8000/dashboard`；可通过 `--listen`、`--data-dir` 等参数调整监听地址与数据目录。
+
+默认上游传输使用 [Bun 1.4.4 及以上版本](https://bun.sh/docs/installation)；如需此兼容路径，请单独安装并确保 `bun` 位于 `PATH` 中。找不到 Bun 时会回退到 Go 原生传输，但部分上游服务可能不兼容。Cloudflare WARP 为可选依赖，需要自动更换公网 IP 时单独安装并启动。
+
+### 方式二：源码构建运行（Linux / Windows / macOS）
 
 前置要求：已安装 Go 1.24 及以上版本和 [Bun 1.4.4 及以上版本](https://bun.sh/docs/installation)，并确保 `bun` 可执行文件位于 `PATH` 中。如需本地自动更换公网 IP，还需安装并启动 [Cloudflare WARP](https://one.one.one.one/) 客户端。
 
@@ -48,7 +79,7 @@
 
 3. 打开浏览器访问控制台：`http://127.0.0.1:8000/dashboard`
 
-### 方式二：Docker Compose 部署（内置 Cloudflare WARP）
+### 方式三：Docker Compose 部署（内置 Cloudflare WARP）
 
 前置要求：已安装 Docker 与 Docker Compose（Linux 宿主机需具备 `/dev/net/tun` 设备）。
 
@@ -64,7 +95,7 @@ docker compose up -d --build
 docker compose down
 ```
 
-### 方式三：纯代理池轻量容器（无需 WARP 特权）
+### 方式四：纯代理池轻量容器（无需 WARP 特权）
 
 若使用自备代理池，可构建轻量 `lite` 目标镜像：
 
